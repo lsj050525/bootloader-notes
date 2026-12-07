@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bootloader 学习导图 · 底盘 MCU</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#172e35;--muted:#4b6469;--edge:#aec5c6;--teal:#006c65;--paper:#f5f8f7}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+main{width:min(1040px,calc(100% - 48px));margin:40px auto 60px}
+header{background:#12383d;color:white;border-radius:18px;padding:clamp(22px,4vw,44px);background-image:radial-gradient(ellipse at top right,#205b5e,transparent 65%)}
+h1{font-size:clamp(1.8rem,4vw,3.25rem);line-height:1.18;margin:0 0 12px;letter-spacing:-.035em}
+header>p{color:#d3e8e5;margin:0;max-width:48em}
+.memory{display:grid;grid-template-columns:repeat(3,1fr);margin:26px 0 0;gap:4px}
+.memory div{border-top:3px solid #72c9b6;padding-top:8px}
+.memory div:nth-child(2){border-color:#a4b6d8}.memory div:nth-child(3){border-color:#e6bd79}
+.memory dt{font-size:.91rem}.memory dd{margin:0;font:1rem/1.6 Consolas,monospace;color:#fff}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 0}
+h2{font-size:1.22rem;margin:0}.actions{display:flex;gap:8px}
+button{font:inherit;font-size:.9rem;background:white;color:var(--ink);border:1px solid #a8bcba;border-radius:7px;padding:5px 12px;cursor:pointer}
+button:hover{background:#e4efec}button:focus-visible,summary:focus-visible{outline:3px solid #1474a0;outline-offset:2px}
+.root{background:#18494b;color:white;border-radius:24px;text-align:center;width:max-content;padding:5px 24px;margin:20px auto 0;font-weight:650}
+.tree{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 40px;position:relative;padding:21px 0 0;align-items:start}
+.tree:before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--edge);transform:translateX(-50%)}
+details{position:relative;background:white;border:1px solid #c8d8d6;border-radius:12px;box-shadow:0 2px 5px #10353608;--accent:var(--teal)}
+details:nth-child(even){--accent:#765225}
+details:before{content:"";position:absolute;width:21px;height:2px;background:var(--edge);top:30px;left:100%}
+details:nth-child(even):before{left:auto;right:100%}
+summary{display:block;cursor:pointer;list-style:none;padding:17px 44px 16px 21px;border-radius:12px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";position:absolute;right:16px;top:17px;font-size:1.25rem;line-height:1.4;color:var(--accent)}
+details[open]>summary:after{content:"−"}
+summary strong{font-size:1.15rem;color:var(--accent);display:block}
+summary small{font-size:.91rem;color:var(--muted);display:block;margin-top:3px}
+.body{border-top:1px solid #e0e9e7;margin:0 20px;padding:12px 0 16px}
+.body p{margin:0 0 9px}.body p:last-child{margin-bottom:0}
+code{font: .94em/1.5 Consolas,monospace;overflow-wrap:anywhere;background:#edf3f2;padding:1px 4px;border-radius:3px}
+@media(max-width:700px){main{width:calc(100% - 28px);margin:14px auto 30px}.root{margin:18px 0 0}.tree{grid-template-columns:minmax(0,1fr);padding:15px 0 0 18px;gap:12px}.tree:before{left:6px;transform:none}.tree details:before{left:auto;right:100%;width:12px}.memory dd{font-size:clamp(.68rem,2.9vw,1rem)}summary{padding-left:16px}.body{margin:0 16px}}
+</style>
+</head>
+<body><main>
+<header><a href="index.html" style="color:#d3e8e5;display:inline-block;margin-bottom:14px">返回完整笔记</a><h1>Bootloader 学习导图</h1><p>底盘 MCU 上电后怎样找到第一条指令？沿着固件从生成、启动到升级的过程，理解这份工程。</p>
+<dl class="memory" aria-label="工程各区域的 Flash 起始地址">
+<div><dt>Bootloader</dt><dd>0x08000000</dd></div><div><dt>工厂程序</dt><dd>0x08008000</dd></div><div><dt>主程序 App</dt><dd>0x08020000</dd></div>
+</dl></header>
+<section aria-labelledby="topics"><div class="bar"><h2 id="topics">知识脉络</h2><div class="actions"><button type="button" data-open="true">全部展开</button><button type="button" data-open="false">全部收起</button></div></div>
+<div class="root">底盘 MCU</div><div class="tree">
+<details open><summary><strong>固件怎样变成机器指令？</strong><small>源代码 → 目标文件 → 固件镜像</small></summary><div class="body">
+<p><b>编译与汇编。</b>C 代码和启动汇编分别生成目标文件，其中包含机器指令、数据以及等待链接器确定的地址。</p>
+<p><b>链接与导出。</b>链接器按工程内存布局安排向量表、函数和常量，确定函数入口和跳转关系，再导出 <code>Firmware.bin</code>。OTA 把这些字节写入目标地址，CPU 随后从入口开始取指。</p></div></details>
+<details open><summary><strong>上电时，第一条指令在哪里？</strong><small>复位 → 读取向量表 → 进入 Bootloader</small></summary><div class="body">
+<p>从主 Flash 启动时，CPU 先将启动向量表的第一个字装入主栈指针 MSP，再从第二个字取得复位处理函数的入口，开始执行。</p>
+<p>在正常冷启动路径上，Bootloader 检查发布固件的标记、长度和 CRC32。检查通过后写入启动 App 的标记并触发软件复位；下一次启动识别该标记后移交控制权。显式升级请求和调试固件有各自的分支。</p></div></details>
+<details><summary><strong>Bootloader 怎样跳到 App？</strong><small>换向量表 → 换栈 → 跳到复位入口</small></summary><div class="body">
+<p><b>VTOR</b> 指向 App 向量表，以后发生中断时，CPU 就从这张表查找处理函数。</p>
+<p><b>装载栈顶。</b>从 <code>0x08020000</code> 读出里面存放的值，装入 SP。</p>
+<p><b>执行跳转。</b>从 <code>0x08020004</code> 读出入口地址，暂存在 R0。<code>LDR</code> 负责加载，<code>BX R0</code> 跳到该地址。本工程 App 的复位入口是 <code>test_prerun</code>，先执行启动自检。</p></div></details>
+<details><summary><strong>寄存器和栈各管什么？</strong><small>PC、SP、LR、R0 与栈边界检测</small></summary><div class="body">
+<p><b>PC</b> 决定从哪里取指。<b>LR</b> 在普通函数调用时保存返回地址。<b>R0</b> 常用来传第一个参数、存返回值，在启动汇编里也用来暂存地址。</p>
+<p><b>SP</b> 指向栈顶。本工程的 Cortex-M 压栈时向低地址增长，出栈时向高地址移动，后压入的数据先取出。</p>
+<p><b>栈溢出检测。</b>工程在栈边界放置六个固定标记，运行中检查它们是否被改写。它能发现边界受损，写越界的动作本身仍可能发生。</p></div></details>
+<details><summary><strong>OTA 为什么按页擦、按包写？</strong><small>检查范围 → 擦页 → 写小包 → 读回校验</small></summary><div class="body">
+<p><b>页是擦除单位。</b>这里每页 2 KiB。从 <code>0x08020000</code> 擦一页，会影响到 <code>0x080207FF</code>。页对齐要求擦除从页边界开始，范围检查则要看整段地址是否落在允许升级的区域。</p>
+<p><b>包是传输单位。</b>一页可以分多个小包写入。Bootloader 按包内目标地址逐字写入 Flash。随后可从 Flash 读回指定范围计算 CRC32，检查写入的数据。</p></div></details>
+<details><summary><strong>升级中途断电，还能启动吗？</strong><small>区分恢复升级与自动回退</small></summary><div class="body">
+<p><b>擦除中断电。</b>已经擦掉的旧内容会丢失，断电时正在擦的页也不能视为完整。<b>写小包时断电。</b>已写部分可能保留，剩余部分还没有写入，整份 App 可能不完整。</p>
+<p><b>重新上电。</b>Bootloader 区完好时，CPU 仍可进入它。若正常发布固件校验失败，设备留在升级流程，等待重新下发完整固件。</p>
+<p><b>当前工程采用单 App 槽。</b>工厂程序区有独立用途。业务固件被覆盖后，没有保存上一版 App 的 B 槽可供自动回退。</p></div></details>
+</div></section></main>
+<script>
+for (const button of document.querySelectorAll('[data-open]')) {
+  button.addEventListener('click', () => {
+    for (const topic of document.querySelectorAll('details')) {
+      topic.open = button.dataset.open === 'true';
+    }
+  });
+}
+</script></body></html>
